@@ -1,0 +1,3 @@
+venv
+.env
+GloboServe-RAG-EC2-key.pem

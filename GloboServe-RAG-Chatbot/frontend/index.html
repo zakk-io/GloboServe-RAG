@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>GloboServe · Support Assistant</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.21/vue.global.prod.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">G</div>
+      <div>
+        <div class="sidebar-brand">GloboServe<span>Support Assistant</span></div>
+      </div>
+    </div>
+
+
+
+    <div class="sidebar-section">
+      <span class="sidebar-section-label">Channels</span>
+      <div class="sidebar-item active">
+        <div class="sidebar-item-icon">🌐</div>
+        Web Chat
+      </div>
+      <a href="https://web.telegram.org/k/#@GloboServe_bot">
+      <div class="sidebar-item">
+        <div class="sidebar-item-icon">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="rgba(255,255,255,.52)"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12L7.43 13.667l-2.951-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.709.892z"/></svg>
+        </div>
+        Telegram
+      </div>
+      </a>
+    </div>
+
+
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="agent-avatar">
+          G
+          <div class="agent-online"></div>
+        </div>
+        <div>
+          <div class="agent-name">GloboServe AI</div>
+          <div class="agent-status">{{ loading ? 'Searching knowledge base…' : 'Online · Replies instantly' }}</div>
+        </div>
+      </div>
+
+    </header>
+
+    <div class="chat-scroll" ref="messagesEl">
+      <!-- Welcome -->
+      <div v-if="messages.length === 0" class="welcome">
+        <div class="welcome-avatar">🤖</div>
+        <div class="welcome-greeting">{{ greeting }}, I'm here to help!</div>
+        <div class="welcome-sub">
+          Ask me anything — I'll instantly search GloboServe's full knowledge base to find you a precise, helpful answer.
+        </div>
+        <div class="quick-topics">
+          <div class="quick-label">Popular topics</div>
+          <div class="topic-grid">
+            <div class="topic-card" v-for="t in topics" :key="t.text" @click="useQuery(t.text)">
+              <div class="topic-icon">{{ t.icon }}</div>
+              <div class="topic-text">{{ t.text }}</div>
+              <div class="topic-sub">{{ t.sub }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Messages -->
+      <div v-else class="messages-list">
+        <div class="time-divider">Today · {{ sessionStart }}</div>
+
+        <div v-for="(msg, i) in messages" :key="i" class="msg-group">
+
+          <!-- User -->
+          <div v-if="msg.role === 'user'" class="msg-row user">
+            <div class="avatar user">👤</div>
+            <div class="bubble user">{{ msg.content }}</div>
+          </div>
+
+          <!-- Assistant -->
+          <div v-else>
+            <div class="msg-row">
+              <div class="avatar bot">G</div>
+              <!-- Loading -->
+              <div v-if="msg.loading" class="bubble bot">
+                <div class="typing-row">
+                  <div class="t-dot"></div><div class="t-dot"></div><div class="t-dot"></div>
+                  <span class="typing-text">Searching knowledge base…</span>
+                </div>
+              </div>
+              <!-- Error -->
+              <div v-else-if="msg.error" class="error-card">
+                <div class="error-icon">⚠️</div>
+                <div>
+                  <div class="error-body-text">{{ msg.content }}</div>
+                  <button class="retry-btn" @click="retry(msg)">↻ Try again</button>
+                </div>
+              </div>
+              <!-- Answer -->
+              <div v-else class="bubble bot" v-html="formatText(msg.content)"></div>
+            </div>
+
+            <div v-if="!msg.loading && !msg.error" class="msg-actions">
+              <button class="action-btn" :class="{copied: msg.copied}" @click="copyMsg(msg)">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                {{ msg.copied ? 'Copied!' : 'Copy' }}
+              </button>
+              <button class="action-btn" @click="thumbsUp(msg)">
+                {{ msg.liked ? '👍 Liked' : '👍 Helpful?' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Input -->
+    <div class="input-zone">
+      <div v-if="isRecording" class="recording-bar">
+        <div class="rec-pulse"></div>
+        <div class="rec-waves">
+          <div class="rec-wave"></div><div class="rec-wave"></div>
+          <div class="rec-wave"></div><div class="rec-wave"></div>
+          <div class="rec-wave"></div>
+        </div>
+        <span>{{ interimText || 'Listening… speak now' }}</span>
+      </div>
+
+      <div class="input-box">
+        <textarea
+          ref="inputEl"
+          v-model="query"
+          placeholder="Type your question or tap the mic to speak…"
+          rows="1"
+          @keydown.enter.exact.prevent="send"
+          @input="autoResize"
+        ></textarea>
+        <div class="input-btns">
+          <button class="btn-mic" :class="{active: isRecording}" @click="toggleSpeech" :title="isRecording ? 'Stop recording' : 'Voice input'">
+            <svg v-if="!isRecording" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
+            <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+          </button>
+          <button class="btn-send" @click="send" :disabled="!query.trim() || loading">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="input-footer">
+        <div class="hint-row">
+          <span class="hint-tag">↵</span>
+          <span class="hint-label">Send</span>
+          <span class="hint-tag">⇧↵</span>
+          <span class="hint-label">New line</span>
+        </div>
+        <div class="powered-by">
+          <div class="powered-dot"></div>
+          Powered by GloboServe Knowledge Base
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/vue@next"></script>
+<script src="script.js"></script>
+</body>
+</html>
